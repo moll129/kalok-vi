@@ -47,7 +47,7 @@ export default function App() {
       supabase.from("profiles").select("*").eq("id",session.user.id).single(),
       supabase.from("missions").select("*, mission_submissions(id,status,submitted_at,player_id)").order("created_at",{ascending:false})
     ]);
-    if(pe) setError("Profile not ready. Ask the app administrator to finish account setup.");
+   if(pe) setError("Profile error: " + pe.message);
     else setProfile(p);
     if(me) setError(me.message); else setMissions(m||[]);
   }
