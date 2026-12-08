@@ -45,7 +45,7 @@ export default function App() {
     setError("");
     const [{data:p,error:pe},{data:m,error:me}] = await Promise.all([
       supabase.from("profiles").select("*").eq("id",session.user.id).single(),
-      supabase.from("missions").select("*, mission_submissions(id,status,submitted_at,player_id)").order("created_at",{ascending:false})
+    supabase.from("missions").select("*, mission_submissions(id,mission_id,status,submitted_at,player_id)").order("created_at",{ascending:false})
     ]);
    if(pe) setError("Profile error: " + pe.message);
     else setProfile(p);
