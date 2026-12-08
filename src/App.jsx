@@ -72,7 +72,8 @@ const [missionLocation, setMissionLocation] = useState(null);
   latitude: missionLocation?.lat ?? null,
   longitude: missionLocation?.lng ?? null
 });
-else {
+if(e2) setError(e2.message);
+    else {
   setTitle("");
   setDescription("");
   setLocationName("");
