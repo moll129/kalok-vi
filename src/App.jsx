@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import { createClient } from "@supabase/supabase-js"
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, LockKeyhole, Trophy } from "lucide-react";
 
