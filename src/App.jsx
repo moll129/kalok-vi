@@ -8,6 +8,7 @@ import PlayerRank from "./PlayerRank";
 import BoyfriendLicence from "./BoyfriendLicence";
 import LuckyWheel from "./LuckyWheel";
 import GirlfriendComplaints from "./GirlfriendComplaints";
+import Kiki from "./Kiki";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -86,6 +87,7 @@ export default function App() {
   const [missions,setMissions] = useState([]);
   const [casinoSpins,setCasinoSpins] = useState([]);
   const [complaints,setComplaints] = useState([]);
+  const [kikiHistory,setKikiHistory] = useState([]);
   const [tab,setTab] = useState("missions");
   const [title,setTitle] = useState("");
   const [description,setDescription] = useState("");
@@ -124,6 +126,7 @@ export default function App() {
       setMissions([]);
       setCasinoSpins([]);
       setComplaints([]);
+      setKikiHistory([]);
       setLoaded(false);
       setPhotos({});
       setUploading(null);
@@ -228,7 +231,39 @@ export default function App() {
     if(ge) setError("Complaint XP error: "+ge.message);
     else setComplaints(g||[]);
 
-    setLoaded(!pe && !me && !ce && !ge);
+    const pets = await supabase
+  .from("kiki_pets")
+  .select("player_id");
+
+let ke = pets.error;
+
+if (!ke) {
+  for (const pet of pets.data || []) {
+    const sync = await supabase.rpc(
+      "kiki_refresh",
+      { p_player: pet.player_id }
+    );
+
+    if (sync.error) {
+      ke = sync.error;
+      break;
+    }
+  }
+}
+
+if (!ke) {
+  const h = await supabase
+    .from("kiki_xp_history")
+    .select("player_id,xp");
+
+  ke = h.error;
+
+  if (!ke) setKikiHistory(h.data || []);
+}
+
+if (ke) setError("Kiki XP error: " + ke.message);
+
+setLoaded(!pe && !me && !ce && !ge && !ke);
   }
 
   function resetForm() {
@@ -453,7 +488,13 @@ export default function App() {
     c=>c.status==="pending"
   ).length;
 
-  const earned = missionXP + casinoXP + complaintXP;
+  const kikiXP = kikiHistory
+  .filter(h => isAdmin || h.player_id === session.user.id)
+  .reduce((total,h) => total + Number(h.xp), 0);
+
+const earned = Math.max(
+  0, missionXP + casinoXP + complaintXP + kikiXP
+);
 
   const licenceCompleted = allSubmissions.filter(s=>
     s.player_id===licencePlayerId &&
@@ -475,8 +516,16 @@ export default function App() {
     )
     .reduce((total,c)=>total+Number(c.awarded_xp||0),0);
 
-  const licenceXP =
-    licenceMissionXP + licenceCasinoXP + licenceComplaintXP;
+  const licenceXP = Math.max(
+  0,
+  licenceMissionXP +
+  licenceCasinoXP +
+  licenceComplaintXP +
+  kikiHistory
+    .filter(h => h.player_id === licencePlayerId)
+    .reduce((total,h) => total + Number(h.xp), 0)
+);
+
 
   return (
     <div className="app">
@@ -536,6 +585,12 @@ export default function App() {
         <button className={tab==="casino"?"active":""} onClick={()=>setTab("casino")}>
           🎰 Casino
         </button>
+        <button
+  className={tab==="kiki"?"active":""}
+  onClick={()=>setTab("kiki")}
+>
+  🐾 Kiki's Hideout
+</button>
 
         <button className={tab==="complaints"?"active":""} onClick={()=>setTab("complaints")}>
           🚨 Report Your Girlfriend
@@ -578,7 +633,15 @@ export default function App() {
           onChange={load}
         />
       )}
-
+ {tab==="kiki" && profile?.id===session.user.id && (
+  <Kiki
+    key={session.user.id}
+    supabase={supabase}
+    playerId={session.user.id}
+    isAdmin={isAdmin}
+    onChange={load}
+  />
+)}
       {tab==="casino" && loaded && profile &&
         profile.id===session.user.id && (
         <>
