@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import BlackMarket from "./BlackMarket";
+import PlayerRank from "./PlayerRank";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -81,6 +82,7 @@ export default function App() {
   const [editing,setEditing] = useState(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [loaded,setLoaded] = useState(false);
 
   useEffect(()=>{
     if(!supabase) return;
@@ -94,6 +96,7 @@ export default function App() {
     else {
       setProfile(null);
       setMissions([]);
+      setLoaded(false);
       setTab("missions");
       resetForm();
     }
@@ -111,6 +114,8 @@ export default function App() {
 
     if(me) setError(me.message);
     else setMissions(m||[]);
+
+    if(!pe && !me) setLoaded(true);
   }
 
   function resetForm() {
@@ -308,6 +313,14 @@ export default function App() {
       </nav>
 
       {error && <p className="notice">{error}</p>}
+
+      {tab==="missions" && loaded && profile && (
+        <PlayerRank
+          key={session.user.id}
+          earned={earned}
+          playerId={isAdmin ? undefined : session.user.id}
+        />
+      )}
 
       {tab==="shop" && profile && (
         <BlackMarket
@@ -507,4 +520,4 @@ export default function App() {
       <footer>PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY</footer>
     </div>
   );
-              }
+        }
