@@ -1,36 +1,63 @@
 import React, { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js"
+import { createClient } from "@supabase/supabase-js";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
 import L from "leaflet";
-import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, LockKeyhole, Trophy } from "lucide-react";
+import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = url && key ? createClient(url, key) : null;
-const pin = L.divIcon({ className: "game-pin", html: "✦", iconSize: [30,30], iconAnchor: [15,15] });
 
-function Auth({ onSignedIn }) {
-  const [mode,setMode] = useState("in"), [email,setEmail] = useState(""), [password,setPassword] = useState(""), [msg,setMsg] = useState("");
+const pin = L.divIcon({
+  className: "game-pin",
+  html: "✦",
+  iconSize: [30,30],
+  iconAnchor: [15,15]
+});
+
+function Auth() {
+  const [mode,setMode] = useState("in");
+  const [email,setEmail] = useState("");
+  const [password,setPassword] = useState("");
+  const [msg,setMsg] = useState("");
+
   async function submit(e) {
-    e.preventDefault(); setMsg("");
+    e.preventDefault();
+    setMsg("");
     const result = mode === "in"
       ? await supabase.auth.signInWithPassword({email,password})
       : await supabase.auth.signUp({email,password});
-    if (result.error) setMsg(result.error.message);
-    else if (mode === "up") setMsg("Account created. Check your email to confirm, then sign in.");
-    else onSignedIn(result.data.user);
+
+    if(result.error) setMsg(result.error.message);
+    else if(mode === "up") setMsg("Account created. Check your email to confirm, then sign in.");
   }
-  return <main className="auth-shell"><section className="auth-card">
-    <p className="eyebrow">GREATER MANCHESTER · 2026</p><h1>KALOK <em>VI</em></h1><h2>THE GIRLFRIEND CHRONICLES</h2>
-    <p className="muted">Your mission starts here.</p>
-    <form onSubmit={submit}><label>Email address</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="you@example.com"/>
-      <label>Password</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength="8" placeholder="At least 8 characters"/>
-      <button className="primary wide">{mode==="in"?"LOG IN":"CREATE ACCOUNT"}</button></form>
-    <button className="link" onClick={()=>setMode(mode==="in"?"up":"in")}>{mode==="in"?"Need an account? Sign up":"Already registered? Log in"}</button>
-    {msg && <p className="notice">{msg}</p>}
-  </section></main>;
+
+  return (
+    <main className="auth-shell">
+      <section className="auth-card">
+        <p className="eyebrow">GREATER MANCHESTER · 2026</p>
+        <h1>KALOK <em>VI</em></h1>
+        <h2>THE GIRLFRIEND CHRONICLES</h2>
+        <p className="muted">Your mission starts here.</p>
+        <form onSubmit={submit}>
+          <label>Email address</label>
+          <input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/>
+          <label>Password</label>
+          <input type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={8}/>
+          <button className="primary wide">
+            {mode==="in"?"LOG IN":"CREATE ACCOUNT"}
+          </button>
+        </form>
+        <button className="link" onClick={()=>setMode(mode==="in"?"up":"in")}>
+          {mode==="in"?"Need an account? Sign up":"Already registered? Log in"}
+        </button>
+        {msg && <p className="notice">{msg}</p>}
+      </section>
+    </main>
+  );
 }
-function LocationPicker({ onPick }) {
+
+function LocationPicker({onPick}) {
   useMapEvents({
     click(e) {
       onPick(e.latlng);
@@ -38,130 +65,429 @@ function LocationPicker({ onPick }) {
   });
   return null;
 }
+
 export default function App() {
-  const [locationName, setLocationName] = useState("");
-const [missionLocation, setMissionLocation] = useState(null);
-  const [session,setSession] = useState(null), [profile,setProfile] = useState(null), [missions,setMissions] = useState([]);
-  const [tab,setTab] = useState("missions"), [title,setTitle] = useState(""), [description,setDescription] = useState(""), [xp,setXp] = useState(250), [kind,setKind] = useState("Side quest"), [busy,setBusy] = useState(false), [error,setError] = useState("");
+  const [session,setSession] = useState(null);
+  const [profile,setProfile] = useState(null);
+  const [missions,setMissions] = useState([]);
+  const [tab,setTab] = useState("missions");
+  const [title,setTitle] = useState("");
+  const [description,setDescription] = useState("");
+  const [xp,setXp] = useState(250);
+  const [kind,setKind] = useState("Side quest");
+  const [locationName,setLocationName] = useState("");
+  const [missionLocation,setMissionLocation] = useState(null);
+  const [editing,setEditing] = useState(null);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+
   useEffect(()=>{
-    if (!supabase) return;
+    if(!supabase) return;
     supabase.auth.getSession().then(({data})=>setSession(data.session));
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>setSession(s));
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,s)=>setSession(s));
     return ()=>subscription.unsubscribe();
   },[]);
-  useEffect(()=>{ if(session?.user) load(); else {setProfile(null);setMissions([]);} },[session]);
-  async function load(){
+
+  useEffect(()=>{
+    if(session?.user) load();
+    else {
+      setProfile(null);
+      setMissions([]);
+      setTab("missions");
+      resetForm();
+    }
+  },[session]);
+
+  async function load() {
     setError("");
     const [{data:p,error:pe},{data:m,error:me}] = await Promise.all([
       supabase.from("profiles").select("*").eq("id",session.user.id).single(),
-    supabase.from("missions").select("*, mission_submissions(id,mission_id,status,submitted_at,player_id)").order("created_at",{ascending:false})
+      supabase.from("missions").select("*, mission_submissions(id,mission_id,status,submitted_at,player_id)").order("created_at",{ascending:false})
     ]);
-   if(pe) setError("Profile error: " + pe.message);
+
+    if(pe) setError("Profile error: "+pe.message);
     else setProfile(p);
-    if(me) setError(me.message); else setMissions(m||[]);
+
+    if(me) setError(me.message);
+    else setMissions(m||[]);
   }
-  async function createMission(e){
-    e.preventDefault(); setBusy(true); setError("");
-    const {error:e2}=await supabase.from("missions").insert({
-  title,
-  description,
-  xp,
-  kind,
-  active: true,
-  location_name: locationName || null,
-  latitude: missionLocation?.lat ?? null,
-  longitude: missionLocation?.lng ?? null
-});
-if(e2) setError(e2.message);
-    else {
-  setTitle("");
-  setDescription("");
-  setLocationName("");
-  setMissionLocation(null);
-  await load();
-}
-    setBusy(false);
+
+  function resetForm() {
+    setTitle("");
+    setDescription("");
+    setXp(250);
+    setKind("Side quest");
+    setLocationName("");
+    setMissionLocation(null);
+    setEditing(null);
   }
-  async function submitMission(id){
-    setBusy(true); setError("");
-    const {error:e2}=await supabase.from("mission_submissions").insert({mission_id:id,player_id:session.user.id,status:"pending"});
-    if(e2) setError(e2.message); else await load();
-    setBusy(false);
+
+  function editMission(m) {
+    setEditing(m);
+    setTitle(m.title);
+    setDescription(m.description);
+    setXp(m.xp);
+    setKind(m.kind);
+    setLocationName(m.location_name||"");
+    setMissionLocation(
+      m.latitude!=null && m.longitude!=null
+        ? {lat:m.latitude,lng:m.longitude}
+        : null
+    );
+    window.scrollTo({top:0,behavior:"smooth"});
   }
-  async function reviewSubmission(id,status){
+
+  async function saveMission(e) {
+    e.preventDefault();
     setBusy(true);
-    const {error:e2}=await supabase.from("mission_submissions").update({status,reviewed_at:new Date().toISOString()}).eq("id",id);
-    if(e2) setError(e2.message); else await load();
+    setError("");
+
+    const values = {
+      title,
+      description,
+      kind,
+      location_name:locationName||null,
+      latitude:missionLocation?.lat??null,
+      longitude:missionLocation?.lng??null
+    };
+
+    if(!editing || !(editing.mission_submissions||[]).length) {
+      values.xp=xp;
+    }
+
+    const result = editing
+      ? await supabase.from("missions").update(values).eq("id",editing.id)
+      : await supabase.from("missions").insert({...values,active:true});
+
+    if(result.error) setError(result.error.message);
+    else {
+      resetForm();
+      await load();
+    }
+
     setBusy(false);
   }
-  async function signOut(){await supabase.auth.signOut();}
-  if(!supabase) return <main className="auth-shell"><section className="auth-card"><h1>KALOK <em>VI</em></h1><h2>SETUP NEEDED</h2><p>Add your Supabase project URL and anon key to a local <code>.env</code> file. See README for the safe setup steps.</p></section></main>;
-  if(!session) return <Auth onSignedIn={()=>{}}/>;
-  const isAdmin = profile?.role === "admin";
-  const pending = missions.flatMap(m=>(m.mission_submissions||[]).filter(s=>s.status==="pending").map(s=>({...s,mission:m})));
-  const approved = missions.flatMap(m=>(m.mission_submissions||[]).filter(s=>s.status==="approved"));
-  const earned = approved.reduce((n,s)=>n+(missions.find(m=>m.id===s.mission_id)?.xp||0),0);
-  return <div className="app"><header className="top"><div><p className="eyebrow">ROCHDALE × ATHERTON</p><h1>KALOK <em>VI</em></h1><p className="subtitle">THE GIRLFRIEND CHRONICLES</p></div><button className="icon-btn" onClick={signOut} title="Sign out"><LogOut/></button></header>
-    <section className="stats"><div><span>PLAYER</span><b>{profile?.display_name||session.user.email}</b></div><div><span>ROLE</span><b>{isAdmin?"MISSION CONTROL":"PLAYER"}</b></div><div><span>XP BANK</span><b className="pink">{earned}</b></div></section>
-    <nav className="tabs"><button className={tab==="missions"?"active":""} onClick={()=>setTab("missions")}><Target/> Missions</button><button className={tab==="map"?"active":""} onClick={()=>setTab("map")}><MapIcon/> Map</button>{isAdmin&&<button className={tab==="admin"?"active":""} onClick={()=>setTab("admin")}><Crown/> Moll HQ {pending.length>0&&<i>{pending.length}</i>}</button>}</nav>
-    {error&&<p className="notice">{error}</p>}
-    {tab==="map"&&<section className="panel"><h2>THE TERRITORIES</h2><p className="muted">Two territories. One girlfriend. Endless missions.</p><div className="map"><MapContainer center={[53.57,-2.35]} zoom={10} scrollWheelZoom={false}><TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/><Marker position={[53.617,-2.155]} icon={pin}><Popup>Moll's territory · Rochdale</Popup></Marker><Marker position={[53.523,-2.493]} icon={pin}><Popup>Kalok's territory · Atherton</Popup></Marker>{missions.filter(m =>
-  m.active &&
-  m.latitude != null &&
-  m.longitude != null
-).map(m => (
-  <Marker
-    key={m.id}
-    position={[m.latitude, m.longitude]}
-    icon={pin}
-  >
-    <Popup>
-      <strong>{m.title}</strong>
-      <p>{m.location_name}</p>
-      <p>{m.description}</p>
-      <b>Reward: {m.xp} XP</b>
-      <p>
-        <a
-          href={`https://www.google.com/maps/dir/?api=1&destination=${m.latitude},${m.longitude}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Get directions
-        </a>
-      </p>
-    </Popup>
-  </Marker>
-))}</MapContainer></div><p className="muted small">Pins show town centres, not private addresses.</p></section>}
-    {tab==="missions"&&<section className="mission-list"><div className="section-head"><h2>ACTIVE MISSIONS</h2><span>{missions.filter(m=>m.active).length} AVAILABLE</span></div>{missions.filter(m=>m.active).map(m=>{const mine=(m.mission_submissions||[]).find(s=>s.player_id===session.user.id);return <article className="mission" key={m.id}><div className="mission-meta"><span>{m.kind}</span><b>+{m.xp} XP</b></div><h3>{m.title}</h3><p>{m.description}</p>{mine?<div className="status"><CheckCircle2 size={16}/> {mine.status==="pending"?"AWAITING MOLL'S APPROVAL":mine.status.toUpperCase()}</div>:<button className="primary wide" disabled={busy||isAdmin} onClick={()=>submitMission(m.id)}>{isAdmin?"PLAYER VIEW ONLY":"SUBMIT MISSION COMPLETE"}</button>}</article>})}{missions.length===0&&<p className="muted">No missions yet. Moll is preparing your assignments…</p>}</section>}
-    {tab==="admin"&&isAdmin&&<section className="panel"><h2><Crown/> MOLL'S MISSION CONTROL</h2><form onSubmit={createMission} className="mission-form"><label>Mission title</label><input value={title} onChange={e=>setTitle(e.target.value)} required placeholder="OPERATION: DATE NIGHT"/><label>Instructions</label><textarea value={description} onChange={e=>setDescription(e.target.value)} required placeholder="What must Kalok do?"/><label>Mission type</label><select value={kind} onChange={e=>setKind(e.target.value)}><option>Main mission</option><option>Side quest</option><option>Romance</option><option>Daily mission</option><option>Secret mission</option></select><label>Mission location (optional)</label>
-<input
-  value={locationName}
-  onChange={e=>setLocationName(e.target.value)}
-  placeholder="Enter place name"
-/>
-<p className="muted">Tap the map to choose a destination.</p>
-<div className="map">
-  <MapContainer center={[53.57,-2.35]} zoom={10}>
-    <TileLayer
-      attribution="&copy; OpenStreetMap contributors"
-      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-    />
-    <LocationPicker onPick={setMissionLocation}/>
-    {missionLocation && (
-      <Marker position={missionLocation}/>
-    )}
-  </MapContainer>
-</div>
-{missionLocation && (
-  <p className="muted">📍 Location selected!</p>
-)}
-<button type="button" onClick={()=>{
-  setMissionLocation(null);
-  setLocationName("");
-}}>
-  Clear location
-</button>
-<label>XP reward</label><select value={xp} onChange={e=>setXp(Number(e.target.value))}><option value="100">100 XP</option><option value="250">250 XP</option><option value="500">500 XP</option><option value="1000">1,000 XP</option><option value="2000">2,000 XP</option></select><button className="primary wide" disabled={busy}><Plus/> CREATE MISSION</button></form><h2 className="review-title"><Trophy/> COMPLETION REQUESTS ({pending.length})</h2>{pending.map(s=><div className="review" key={s.id}><div><b>{s.mission.title}</b><p className="muted small">Submitted by player</p></div><button onClick={()=>reviewSubmission(s.id,"approved")}>Approve</button><button className="reject" onClick={()=>reviewSubmission(s.id,"rejected")}>Reject</button></div>)}</section>}
-    <footer>PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY</footer>
-  </div>;
-}
+
+  async function toggleMission(m) {
+    setBusy(true);
+    setError("");
+    const {error:e2} = await supabase.from("missions")
+      .update({active:!m.active})
+      .eq("id",m.id);
+
+    if(e2) setError(e2.message);
+    else await load();
+
+    setBusy(false);
+  }
+
+  async function deleteMission(m) {
+    if((m.mission_submissions||[]).length) {
+      setError("This mission has submissions. Deactivate it instead.");
+      return;
+    }
+
+    if(!window.confirm("Permanently delete this mission?")) return;
+
+    setBusy(true);
+    setError("");
+
+    const {data:existing,error:checkError} = await supabase
+      .from("mission_submissions")
+      .select("id")
+      .eq("mission_id",m.id)
+      .limit(1);
+
+    if(checkError || existing?.length) {
+      setError(checkError?.message||"This mission now has submissions.");
+      setBusy(false);
+      return;
+    }
+
+    const {error:e2} = await supabase.from("missions").delete().eq("id",m.id);
+
+    if(e2) setError(e2.message);
+    else {
+      if(editing?.id===m.id) resetForm();
+      await load();
+    }
+
+    setBusy(false);
+  }
+
+  async function submitMission(id) {
+    setBusy(true);
+    setError("");
+    const {error:e2} = await supabase.from("mission_submissions").insert({
+      mission_id:id,
+      player_id:session.user.id,
+      status:"pending"
+    });
+
+    if(e2) setError(e2.message);
+    else await load();
+
+    setBusy(false);
+  }
+
+  async function reviewSubmission(id,status) {
+    setBusy(true);
+    setError("");
+    const {error:e2} = await supabase.from("mission_submissions")
+      .update({status,reviewed_at:new Date().toISOString()})
+      .eq("id",id);
+
+    if(e2) setError(e2.message);
+    else await load();
+
+    setBusy(false);
+  }
+
+  if(!supabase) return <p>SETUP NEEDED</p>;
+  if(!session) return <Auth/>;
+
+  const isAdmin = profile?.role==="admin";
+  const activeMissions = missions.filter(m=>m.active);
+  const pending = missions.flatMap(m=>
+    (m.mission_submissions||[])
+      .filter(s=>s.status==="pending")
+      .map(s=>({...s,mission:m}))
+  );
+
+  const earned = missions.reduce((total,m)=>
+    total+(m.mission_submissions||[])
+      .filter(s=>s.status==="approved")
+      .reduce((sum,s)=>sum+m.xp,0)
+  ,0);
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div>
+          <p className="eyebrow">ROCHDALE × ATHERTON</p>
+          <h1>KALOK <em>VI</em></h1>
+          <p className="subtitle">THE GIRLFRIEND CHRONICLES</p>
+        </div>
+        <button className="icon-btn" onClick={()=>supabase.auth.signOut()} title="Sign out">
+          <LogOut/>
+        </button>
+      </header>
+
+      <section className="stats">
+        <div>
+          <span>PLAYER</span>
+          <b>{profile?.display_name||session.user.email}</b>
+        </div>
+        <div>
+          <span>ROLE</span>
+          <b>{isAdmin?"MISSION CONTROL":"PLAYER"}</b>
+        </div>
+        <div>
+          <span>XP BANK</span>
+          <b className="pink">{earned}</b>
+        </div>
+      </section>
+
+      <nav className="tabs">
+        <button className={tab==="missions"?"active":""} onClick={()=>setTab("missions")}>
+          <Target/> Missions
+        </button>
+        <button className={tab==="map"?"active":""} onClick={()=>setTab("map")}>
+          <MapIcon/> Map
+        </button>
+        {isAdmin && (
+          <button className={tab==="admin"?"active":""} onClick={()=>setTab("admin")}>
+            <Crown/> Moll HQ
+            {pending.length>0 && <i>{pending.length}</i>}
+          </button>
+        )}
+      </nav>
+
+      {error && <p className="notice">{error}</p>}
+
+      {tab==="map" && (
+        <section className="panel">
+          <h2>THE TERRITORIES</h2>
+          <p className="muted">Two territories. One girlfriend. Endless missions.</p>
+          <div className="map">
+            <MapContainer center={[53.57,-2.35]} zoom={10} scrollWheelZoom={false}>
+              <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+              <Marker position={[53.617,-2.155]} icon={pin}>
+                <Popup>Moll's territory · Rochdale</Popup>
+              </Marker>
+              <Marker position={[53.523,-2.493]} icon={pin}>
+                <Popup>Kalok's territory · Atherton</Popup>
+              </Marker>
+              {activeMissions.filter(m=>m.latitude!=null && m.longitude!=null).map(m=>(
+                <Marker key={m.id} position={[m.latitude,m.longitude]} icon={pin}>
+                  <Popup>
+                    <strong>{m.title}</strong>
+                    <p>{m.location_name}</p>
+                    <p>{m.description}</p>
+                    <b>Reward: {m.xp} XP</b>
+                    <p>
+                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${m.latitude},${m.longitude}`} target="_blank" rel="noopener noreferrer">
+                        Get directions
+                      </a>
+                    </p>
+                  </Popup>
+                </Marker>
+              ))}
+            </MapContainer>
+          </div>
+        </section>
+      )}
+
+      {tab==="missions" && (
+        <section className="mission-list">
+          <div className="section-head">
+            <h2>ACTIVE MISSIONS</h2>
+            <span>{activeMissions.length} AVAILABLE</span>
+          </div>
+
+          {activeMissions.map(m=>{
+            const mine=(m.mission_submissions||[]).find(s=>s.player_id===session.user.id);
+            return (
+              <article className="mission" key={m.id}>
+                <div className="mission-meta">
+                  <span>{m.kind}</span>
+                  <b>+{m.xp} XP</b>
+                </div>
+                <h3>{m.title}</h3>
+                <p>{m.description}</p>
+                {m.location_name && <p>📍 {m.location_name}</p>}
+                {mine ? (
+                  <div className="status">
+                    <CheckCircle2 size={16}/>
+                    {mine.status==="pending"?"AWAITING MOLL'S APPROVAL":mine.status.toUpperCase()}
+                  </div>
+                ) : (
+                  <button className="primary wide" disabled={busy||isAdmin} onClick={()=>submitMission(m.id)}>
+                    {isAdmin?"PLAYER VIEW ONLY":"SUBMIT MISSION COMPLETE"}
+                  </button>
+                )}
+              </article>
+            );
+          })}
+
+          {activeMissions.length===0 && <p className="muted">Moll is preparing your missions...</p>}
+        </section>
+      )}
+
+      {tab==="admin" && isAdmin && (
+        <section className="panel">
+          <h2><Crown/> MOLL'S MISSION CONTROL</h2>
+
+          <form onSubmit={saveMission} className="mission-form">
+            <h2>{editing?"EDIT MISSION":"CREATE NEW MISSION"}</h2>
+            <label>Mission title</label>
+            <input value={title} onChange={e=>setTitle(e.target.value)} required placeholder="OPERATION: DATE NIGHT"/>
+
+            <label>Instructions</label>
+            <textarea value={description} onChange={e=>setDescription(e.target.value)} required/>
+
+            <label>Mission type</label>
+            <select value={kind} onChange={e=>setKind(e.target.value)}>
+              <option>Main mission</option>
+              <option>Side quest</option>
+              <option>Romance</option>
+              <option>Daily mission</option>
+              <option>Secret mission</option>
+            </select>
+
+            <label>Mission location (optional)</label>
+            <input value={locationName} onChange={e=>setLocationName(e.target.value)} placeholder="Enter place name"/>
+            <p className="muted">Tap the map to choose a destination.</p>
+
+            <div className="map">
+              <MapContainer key={editing?.id||"new"} center={missionLocation?[missionLocation.lat,missionLocation.lng]:[53.57,-2.35]} zoom={10}>
+                <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+                <LocationPicker onPick={setMissionLocation}/>
+                {missionLocation && <Marker position={missionLocation} icon={pin}/>}
+              </MapContainer>
+            </div>
+
+            {missionLocation && <p className="muted">📍 Location selected!</p>}
+
+            <button type="button" className="primary" onClick={()=>{
+              setMissionLocation(null);
+              setLocationName("");
+            }}>
+              CLEAR LOCATION
+            </button>
+
+            <label>XP reward</label>
+            <select value={xp} disabled={!!editing && !!(editing.mission_submissions||[]).length} onChange={e=>setXp(Number(e.target.value))}>
+              {[...new Set([100,250,500,1000,2000,xp])].sort((a,b)=>a-b).map(value=>(
+                <option key={value} value={value}>{value} XP</option>
+              ))}
+            </select>
+
+            {editing && !!(editing.mission_submissions||[]).length && (
+              <p className="muted">XP is locked because this mission has submissions.</p>
+            )}
+
+            <button className="primary wide" disabled={busy}>
+              <Plus/> {editing?"SAVE CHANGES":"CREATE MISSION"}
+            </button>
+
+            {editing && (
+              <button type="button" className="primary wide" onClick={resetForm}>
+                CANCEL EDIT
+              </button>
+            )}
+          </form>
+
+          <h2>MANAGE MISSIONS ({missions.length})</h2>
+
+          {missions.map(m=>(
+            <article className="mission" key={m.id}>
+              <div className="mission-meta">
+                <span>{m.active?"ACTIVE":"INACTIVE"}</span>
+                <b>{m.xp} XP</b>
+              </div>
+              <h3>{m.title}</h3>
+              <p>{m.description}</p>
+              {m.location_name && <p>📍 {m.location_name}</p>}
+              <p>{(m.mission_submissions||[]).length} submissions</p>
+
+              <button className="primary wide" disabled={busy} onClick={()=>editMission(m)}>
+                EDIT MISSION
+              </button>
+              <p/>
+              <button className="primary wide" disabled={busy} onClick={()=>toggleMission(m)}>
+                {m.active?"DEACTIVATE MISSION":"REACTIVATE MISSION"}
+              </button>
+
+              {!(m.mission_submissions||[]).length && (
+                <>
+                  <p/>
+                  <button className="primary wide" disabled={busy} onClick={()=>deleteMission(m)}>
+                    DELETE MISSION
+                  </button>
+                </>
+              )}
+            </article>
+          ))}
+
+          <h2 className="review-title">
+            <Trophy/> COMPLETION REQUESTS ({pending.length})
+          </h2>
+
+          {pending.map(s=>(
+            <div className="review" key={s.id}>
+              <div>
+                <b>{s.mission.title}</b>
+                <p className="muted small">Submitted by player</p>
+              </div>
+              <button disabled={busy} onClick={()=>reviewSubmission(s.id,"approved")}>Approve</button>
+              <button disabled={busy} className="reject" onClick={()=>reviewSubmission(s.id,"rejected")}>Reject</button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <footer>PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY</footer>
+    </div>
+  );
+                                  }
