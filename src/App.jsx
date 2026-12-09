@@ -13,6 +13,7 @@ import GirlfriendStatus from "./GirlfriendStatus";
 import CountdownCentre from "./CountdownCentre";
 import HomeScreen from "./HomeScreen";
 import LoadingScreen from "./LoadingScreen";
+import BottomNav from "./BottomNav";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -569,62 +570,7 @@ const earned = Math.max(
         </div>
       </section>
 
-      <nav className="tabs" style={{flexWrap:"wrap"}}>
-<button
-  className={tab==="home"?"active":""}
-  onClick={()=>setTab("home")}
->
-  🏠 Home
-</button>
-        <button className={tab==="missions"?"active":""} onClick={()=>setTab("missions")}>
-          <Target/> Missions
-        </button>
-
-        <button className={tab==="map"?"active":""} onClick={()=>setTab("map")}>
-          <MapIcon/> Map
-        </button>
-
-        <button className={tab==="shop"?"active":""} onClick={()=>setTab("shop")}>
-          🛍️ Black Market
-        </button>
-
-        <button className={tab==="licence"?"active":""} onClick={()=>setTab("licence")}>
-          🪪 Licence
-        </button>
-
-        <button className={tab==="casino"?"active":""} onClick={()=>setTab("casino")}>
-          🎰 Casino
-        </button>
-        <button
-  className={tab==="kiki"?"active":""}
-  onClick={()=>setTab("kiki")}
->
-  🐾 Kiki's Hideout
-</button>
-<button
-  className={tab==="status"?"active":""}
-  onClick={()=>setTab("status")}
->
-  💗 Girlfriend Status
-</button>
-        <button
-  className={tab==="countdown"?"active":""}
-  onClick={()=>setTab("countdown")}
->
-  ⏳ Countdown HQ
-</button>
-        <button className={tab==="complaints"?"active":""} onClick={()=>setTab("complaints")}>
-          🚨 Report Your Girlfriend
-          {isAdmin && pendingComplaints>0 && <i>{pendingComplaints}</i>}
-        </button>
-
-        {isAdmin && (
-          <button className={tab==="admin"?"active":""} onClick={()=>setTab("admin")}>
-            <Crown/> Moll HQ
-            {pending.length>0 && <i>{pending.length}</i>}
-          </button>
-        )}
-      </nav>
+      
 
       {error && <p className="notice">{error}</p>}
 {tab==="home" && loaded && profile && (
@@ -1252,6 +1198,11 @@ const earned = Math.max(
       <footer>
         PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY
       </footer>
+      <BottomNav
+  tab={tab}
+  setTab={setTab}
+  isAdmin={isAdmin}
+/>
     </div>
   );
 }
