@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from "react";
+import GameIcon from "./GameIcons";
 
 export default function BottomNav({ tab, setTab, isAdmin }) {
   const [more, setMore] = useState(false);
@@ -130,12 +131,13 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
                   cursor: "pointer"
                 }}
               >
-                <div style={{
-                  fontSize: 30,
-                  marginBottom: 6
-                }}>
-                  {emoji}
-                </div>
+                <div style={{display:"flex", justifyContent:"center", marginBottom:6}}>
+  <GameIcon
+    name={page}
+    size={32}
+    active={tab === page}
+  />
+</div>
 
                 <div style={{
                   fontSize: 12,
@@ -214,15 +216,11 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
                     : "none"
                 }} />
 
-                <div style={{
-                  fontSize: 25,
-                  lineHeight: "30px",
-                  filter: active
-                    ? "drop-shadow(0 0 6px #ff49b6)"
-                    : "grayscale(1)"
-                }}>
-                  {emoji}
-                </div>
+                <GameIcon
+  name={page}
+  size={28}
+  active={active}
+/>
 
                 <span style={{
                   fontSize: 10,
