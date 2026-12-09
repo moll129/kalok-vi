@@ -97,6 +97,57 @@ export default function App() {
   const [complaints,setComplaints] = useState([]);
   const [kikiHistory,setKikiHistory] = useState([]);
   const [tab,setTab] = useState("home");
+  const [unreadChat, setUnreadChat] = useState(0);
+const [unreadStatus, setUnreadStatus] = useState(0);
+
+useEffect(() => {
+  setUnreadChat(0);
+  setUnreadStatus(0);
+
+  if (!session?.user?.id || !supabase) return;
+
+  let active = true;
+  let checking = false;
+
+  async function checkUnread() {
+    if (checking) return;
+    checking = true;
+
+    try {
+      const results = await Promise.all(
+        ["chat", "status"].map(channel =>
+          supabase
+            .from("mollok_messages")
+            .select("id", { count: "exact", head: true })
+            .eq("recipient_id", session.user.id)
+            .eq("channel", channel)
+            .is("read_at", null)
+        )
+      );
+
+      if (active) {
+        if (!results[0].error) {
+          setUnreadChat(results[0].count || 0);
+        }
+
+        if (!results[1].error) {
+          setUnreadStatus(results[1].count || 0);
+        }
+      }
+    } finally {
+      checking = false;
+    }
+  }
+
+  checkUnread();
+
+  const timer = setInterval(checkUnread, 3000);
+
+  return () => {
+    active = false;
+    clearInterval(timer);
+  };
+}, [session?.user?.id]);
   const [showIntro,setShowIntro] = useState(true);
   const [title,setTitle] = useState("");
   const [description,setDescription] = useState("");
@@ -1235,6 +1286,8 @@ const earned = Math.max(
   tab={tab}
   setTab={setTab}
   isAdmin={isAdmin}
+  unreadChat={unreadChat}
+  unreadStatus={unreadStatus}
 />
     </div>
   );
