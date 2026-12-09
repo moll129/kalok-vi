@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaf
 import L from "leaflet";
 import BlackMarket from "./BlackMarket";
 import PlayerRank from "./PlayerRank";
+import BoyfriendLicence from "./BoyfriendLicence";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -88,6 +89,11 @@ export default function App() {
   const [photos,setPhotos] = useState({});
   const [uploading,setUploading] = useState(null);
 
+  const [licencePlayers,setLicencePlayers] = useState([]);
+  const [licencePlayerId,setLicencePlayerId] = useState("");
+  const [licenceError,setLicenceError] = useState("");
+  const [licenceLoading,setLicenceLoading] = useState(false);
+
   useEffect(()=>{
     if(!supabase) return;
     supabase.auth.getSession().then(({data})=>setSession(data.session));
@@ -107,6 +113,47 @@ export default function App() {
       resetForm();
     }
   },[session]);
+
+  useEffect(()=>{
+    let active = true;
+
+    setLicencePlayers([]);
+    setLicencePlayerId("");
+    setLicenceError("");
+    setLicenceLoading(false);
+
+    if(!profile || !session?.user ||
+       profile.id !== session.user.id) return;
+
+    if(profile.role !== "admin") {
+      setLicencePlayerId(session.user.id);
+      return;
+    }
+
+    setLicenceLoading(true);
+
+    supabase.from("profiles")
+      .select("id,display_name")
+      .eq("role","player")
+      .then(({data,error})=>{
+        if(!active) return;
+
+        setLicenceLoading(false);
+
+        if(error) {
+          setLicenceError(error.message);
+          return;
+        }
+
+        setLicencePlayers(data || []);
+
+        if(data?.length === 1) {
+          setLicencePlayerId(data[0].id);
+        }
+      });
+
+    return ()=>{ active = false; };
+  },[profile?.id,profile?.role,session?.user?.id]);
 
   async function load() {
     setError("");
@@ -317,6 +364,15 @@ export default function App() {
       .reduce((sum,s)=>sum+m.xp,0)
   ,0);
 
+  const licenceCompleted = allSubmissions.filter(s=>
+    s.player_id===licencePlayerId &&
+    s.status==="approved"
+  );
+
+  const licenceXP = licenceCompleted.reduce(
+    (total,s)=>total+s.mission.xp,0
+  );
+
   return (
     <div className="app">
       <header className="top">
@@ -345,7 +401,7 @@ export default function App() {
         </div>
       </section>
 
-      <nav className="tabs">
+      <nav className="tabs" style={{flexWrap:"wrap"}}>
         <button className={tab==="missions"?"active":""} onClick={()=>setTab("missions")}>
           <Target/> Missions
         </button>
@@ -354,6 +410,9 @@ export default function App() {
         </button>
         <button className={tab==="shop"?"active":""} onClick={()=>setTab("shop")}>
           🛍️ Black Market
+        </button>
+        <button className={tab==="licence"?"active":""} onClick={()=>setTab("licence")}>
+          🪪 Licence
         </button>
         {isAdmin && (
           <button className={tab==="admin"?"active":""} onClick={()=>setTab("admin")}>
@@ -380,6 +439,52 @@ export default function App() {
           earned={earned}
           onChange={load}
         />
+      )}
+
+      {tab==="licence" && loaded && profile && profile.id===session.user.id && (
+        <>
+          {licenceError && (
+            <p className="notice">{licenceError}</p>
+          )}
+
+          {isAdmin && licencePlayers.length>1 && (
+            <section className="panel">
+              <label>Select Kalok's account</label>
+              <select
+                value={licencePlayerId}
+                onChange={e=>setLicencePlayerId(e.target.value)}
+              >
+                <option value="">Choose player</option>
+                {licencePlayers.map(p=>(
+                  <option key={p.id} value={p.id}>
+                    {p.display_name} — {p.id.slice(0,8)}
+                  </option>
+                ))}
+              </select>
+            </section>
+          )}
+
+          {licencePlayerId ? (
+            <BoyfriendLicence
+              key={licencePlayerId}
+              supabase={supabase}
+              playerId={licencePlayerId}
+              isAdmin={isAdmin}
+              earned={licenceXP}
+              completed={licenceCompleted.length}
+            />
+          ) : (
+            <p className="muted">
+              {licenceLoading
+                ? "Loading boyfriend licence..."
+                : licenceError
+                  ? "Unable to load licence."
+                  : licencePlayers.length>1
+                    ? "Select Kalok's account above."
+                    : "No player account selected."}
+            </p>
+          )}
+        </>
       )}
 
       {tab==="map" && (
@@ -504,6 +609,12 @@ export default function App() {
 
           <button className="primary wide" onClick={()=>setTab("shop")}>
             🛍️ MANAGE BLACK MARKET
+          </button>
+
+          <p/>
+
+          <button className="primary wide" onClick={()=>setTab("licence")}>
+            🪪 MANAGE BOYFRIEND LICENCE
           </button>
 
           <form onSubmit={saveMission} className="mission-form">
@@ -714,4 +825,4 @@ export default function App() {
       <footer>PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY</footer>
     </div>
   );
-          }
+}
