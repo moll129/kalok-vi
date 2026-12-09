@@ -79,8 +79,8 @@ export default function LoadingScreen({ onFinish }) {
           style={{
             width: "100%",
             height: "100%",
-            objectFit: "cover",
-            objectPosition: "center"
+            objectFit: "contain",
+            objectPosition: "top center"
           }}
         />
 
@@ -89,11 +89,11 @@ export default function LoadingScreen({ onFinish }) {
           bottom: 0,
           left: 0,
           right: 0,
-          minHeight: "22%",
+          minHeight: "28%",
           boxSizing: "border-box",
           padding: "24px 20px",
           paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))",
-          background: "linear-gradient(180deg,transparent,#100918 25%)",
+          background: "#100918",
           color: "#fff"
         }}>
 
