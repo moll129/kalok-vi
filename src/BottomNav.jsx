@@ -19,6 +19,15 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
     ["🐈‍⬛", "Kiki", "kiki"],
     ["🎰", "Casino", "casino"],
     ["🪪", "Licence", "licence"],
+    const extraItems = [
+  ["🐈‍⬛", "Kiki", "kiki"],
+  ["🎰", "Casino", "casino"],
+  ["🪪", "Licence", "licence"],
+  ["📜", "Boyfriend Contract", "contract"],
+  ["💗", "Girlfriend Status", "status"],
+  ["⏳", "Countdown", "countdown"],
+  ["🚨", "Complaints", "complaints"]
+];
     ["💗", "Girlfriend Status", "status"],
     ["⏳", "Countdown", "countdown"],
     ["🚨", "Complaints", "complaints"]
