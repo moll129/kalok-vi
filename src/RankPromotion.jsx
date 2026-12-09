@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-
+import { playSound } from "./GameSounds";
 const ranks = [
   [0, "Untrained Boyfriend"],
   [500, "Certified Good Boy"],
@@ -55,7 +55,11 @@ export default function RankPromotion({
   useEffect(() => {
     setPromotion(null);
   }, [playerId, isAdmin]);
-
+useEffect(() => {
+  if (promotion !== null) {
+    playSound("rankup");
+  }
+}, [promotion]);
   if (promotion === null) {
     return isAdmin ? (
       <button
