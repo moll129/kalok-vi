@@ -21,6 +21,7 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
   ["🪪", "Licence", "licence"],
   ["📜", "Boyfriend Contract", "contract"],
   ["💗", "Girlfriend Status", "status"],
+    ["📱", "Burner Phone", "chat"],
   ["⏳", "Countdown", "countdown"],
   ["🚨", "Complaints", "complaints"]
 ];
