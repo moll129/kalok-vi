@@ -14,6 +14,7 @@ import CountdownCentre from "./CountdownCentre";
 import HomeScreen from "./HomeScreen";
 import LoadingScreen from "./LoadingScreen";
 import BottomNav from "./BottomNav";
+import RankPromotion from "./RankPromotion";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -1198,6 +1199,12 @@ const earned = Math.max(
       <footer>
         PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY
       </footer>
+      <RankPromotion
+  earned={isAdmin ? licenceXP : earned}
+  playerId={isAdmin ? licencePlayerId : session.user.id}
+  isAdmin={isAdmin}
+  loaded={loaded && !!profile}
+/>
       <BottomNav
   tab={tab}
   setTab={setTab}
