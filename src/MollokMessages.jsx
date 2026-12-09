@@ -122,6 +122,15 @@ export default function MollokMessages({
 
       setDraft("");
       playSound("success");
+      supabase.functions.invoke("send-push", {
+  body: { message_id: data }
+}).then(({ error }) => {
+  if (error) {
+    console.warn("Push notification failed:", error);
+  }
+}).catch(error => {
+  console.warn("Push notification failed:", error);
+});
 
       const result = await supabase
         .from("mollok_messages")
