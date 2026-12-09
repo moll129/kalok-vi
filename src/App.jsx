@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import BlackMarket from "./BlackMarket";
+import MysteryVault from "./MysteryVault";
 import PlayerRank from "./PlayerRank";
 import BoyfriendLicence from "./BoyfriendLicence";
 import LuckyWheel from "./LuckyWheel";
@@ -685,13 +686,22 @@ const earned = Math.max(
       )}
 
       {tab==="shop" && loaded && profile && (
-        <BlackMarket
-          supabase={supabase}
-          isAdmin={isAdmin}
-          earned={earned}
-          onChange={load}
-        />
-      )}
+  <>
+    <BlackMarket
+      supabase={supabase}
+      isAdmin={isAdmin}
+      earned={earned}
+      onChange={load}
+    />
+
+    <MysteryVault
+      key={session.user.id}
+      supabase={supabase}
+      isAdmin={isAdmin}
+      onRefresh={load}
+    />
+  </>
+)}
  {tab==="kiki" && profile?.id===session.user.id && (
   <Kiki
     key={session.user.id}
