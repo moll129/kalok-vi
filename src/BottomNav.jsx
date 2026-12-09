@@ -16,10 +16,6 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
   ];
 
   const extraItems = [
-    ["🐈‍⬛", "Kiki", "kiki"],
-    ["🎰", "Casino", "casino"],
-    ["🪪", "Licence", "licence"],
-    const extraItems = [
   ["🐈‍⬛", "Kiki", "kiki"],
   ["🎰", "Casino", "casino"],
   ["🪪", "Licence", "licence"],
@@ -28,10 +24,6 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
   ["⏳", "Countdown", "countdown"],
   ["🚨", "Complaints", "complaints"]
 ];
-    ["💗", "Girlfriend Status", "status"],
-    ["⏳", "Countdown", "countdown"],
-    ["🚨", "Complaints", "complaints"]
-  ];
 
   if (isAdmin) {
     extraItems.push(["👑", "Moll HQ", "admin"]);
