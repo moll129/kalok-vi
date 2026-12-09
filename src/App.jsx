@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaf
 import L from "leaflet";
 import BlackMarket from "./BlackMarket";
 import PlayerRank from "./PlayerRank";
+import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -83,6 +84,9 @@ export default function App() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [loaded,setLoaded] = useState(false);
+  const [evidenceRequired,setEvidenceRequired] = useState(false);
+  const [photos,setPhotos] = useState({});
+  const [uploading,setUploading] = useState(null);
 
   useEffect(()=>{
     if(!supabase) return;
@@ -97,6 +101,8 @@ export default function App() {
       setProfile(null);
       setMissions([]);
       setLoaded(false);
+      setPhotos({});
+      setUploading(null);
       setTab("missions");
       resetForm();
     }
@@ -106,7 +112,7 @@ export default function App() {
     setError("");
     const [{data:p,error:pe},{data:m,error:me}] = await Promise.all([
       supabase.from("profiles").select("*").eq("id",session.user.id).single(),
-      supabase.from("missions").select("*, mission_submissions(id,mission_id,status,submitted_at,player_id)").order("created_at",{ascending:false})
+      supabase.from("missions").select("*, mission_submissions(id,mission_id,status,submitted_at,player_id,evidence_path)").order("created_at",{ascending:false})
     ]);
 
     if(pe) setError("Profile error: "+pe.message);
@@ -125,6 +131,7 @@ export default function App() {
     setKind("Side quest");
     setLocationName("");
     setMissionLocation(null);
+    setEvidenceRequired(false);
     setEditing(null);
   }
 
@@ -134,6 +141,7 @@ export default function App() {
     setDescription(m.description);
     setXp(m.xp);
     setKind(m.kind);
+    setEvidenceRequired(!!m.evidence_required);
     setLocationName(m.location_name||"");
     setMissionLocation(
       m.latitude!=null && m.longitude!=null
@@ -152,6 +160,7 @@ export default function App() {
       title,
       description,
       kind,
+      evidence_required:evidenceRequired,
       location_name:locationName||null,
       latitude:missionLocation?.lat??null,
       longitude:missionLocation?.lng??null
@@ -221,19 +230,54 @@ export default function App() {
     setBusy(false);
   }
 
-  async function submitMission(id) {
+  async function submitMission(m) {
+    if(busy || !profile || profile.role==="admin") return;
+
+    const file = photos[m.id];
+
+    if(m.evidence_required && !file) {
+      setError("Moll requires photographic evidence for this mission!");
+      return;
+    }
+
     setBusy(true);
+    setUploading(m.id);
     setError("");
-    const {error:e2} = await supabase.from("mission_submissions").insert({
-      mission_id:id,
-      player_id:session.user.id,
-      status:"pending"
-    });
 
-    if(e2) setError(e2.message);
-    else await load();
+    try {
+      const path = file
+        ? await uploadEvidence(
+            supabase,
+            session.user.id,
+            m.id,
+            file
+          )
+        : null;
 
-    setBusy(false);
+      const {error:e2} = await supabase
+        .from("mission_submissions")
+        .insert({
+          mission_id:m.id,
+          player_id:session.user.id,
+          status:"pending",
+          evidence_path:path
+        });
+
+      if(e2) throw e2;
+
+      setPhotos(previous=>{
+        const updated={...previous};
+        delete updated[m.id];
+        return updated;
+      });
+
+      await load();
+    } catch(err) {
+      setError(err.message||"Unable to submit mission.");
+    } finally {
+      setBusy(false);
+      setUploading(null);
+    }
   }
 
   async function reviewSubmission(id,status) {
@@ -241,7 +285,8 @@ export default function App() {
     setError("");
     const {error:e2} = await supabase.from("mission_submissions")
       .update({status,reviewed_at:new Date().toISOString()})
-      .eq("id",id);
+      .eq("id",id)
+      .eq("status","pending");
 
     if(e2) setError(e2.message);
     else await load();
@@ -254,11 +299,17 @@ export default function App() {
 
   const isAdmin = profile?.role==="admin";
   const activeMissions = missions.filter(m=>m.active);
-  const pending = missions.flatMap(m=>
+
+  const allSubmissions = missions.flatMap(m=>
     (m.mission_submissions||[])
-      .filter(s=>s.status==="pending")
       .map(s=>({...s,mission:m}))
   );
+
+  const pending = allSubmissions.filter(s=>s.status==="pending");
+
+  const reviewedEvidence = allSubmissions
+    .filter(s=>s.status!=="pending" && s.evidence_path)
+    .sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));
 
   const earned = missions.reduce((total,m)=>
     total+(m.mission_submissions||[])
@@ -274,7 +325,7 @@ export default function App() {
           <h1>KALOK <em>VI</em></h1>
           <p className="subtitle">THE GIRLFRIEND CHRONICLES</p>
         </div>
-        <button className="icon-btn" onClick={()=>supabase.auth.signOut()} title="Sign out">
+        <button className="icon-btn" disabled={busy} onClick={()=>supabase.auth.signOut()} title="Sign out">
           <LogOut/>
         </button>
       </header>
@@ -373,24 +424,71 @@ export default function App() {
 
           {activeMissions.map(m=>{
             const mine=(m.mission_submissions||[]).find(s=>s.player_id===session.user.id);
+
             return (
               <article className="mission" key={m.id}>
                 <div className="mission-meta">
                   <span>{m.kind}</span>
                   <b>+{m.xp} XP</b>
                 </div>
+
                 <h3>{m.title}</h3>
                 <p>{m.description}</p>
+
                 {m.location_name && <p>📍 {m.location_name}</p>}
+
+                {m.evidence_required && (
+                  <p style={{color:"#f472b6",fontWeight:"bold"}}>
+                    📸 PHOTO EVIDENCE REQUIRED
+                  </p>
+                )}
+
                 {mine ? (
-                  <div className="status">
-                    <CheckCircle2 size={16}/>
-                    {mine.status==="pending"?"AWAITING MOLL'S APPROVAL":mine.status.toUpperCase()}
-                  </div>
+                  <>
+                    <div className="status">
+                      <CheckCircle2 size={16}/>
+                      {mine.status==="pending"?"AWAITING MOLL'S APPROVAL":mine.status.toUpperCase()}
+                    </div>
+
+                    {mine.evidence_path && (
+                      <EvidenceViewer
+                        supabase={supabase}
+                        path={mine.evidence_path}
+                      />
+                    )}
+                  </>
                 ) : (
-                  <button className="primary wide" disabled={busy||isAdmin} onClick={()=>submitMission(m.id)}>
-                    {isAdmin?"PLAYER VIEW ONLY":"SUBMIT MISSION COMPLETE"}
-                  </button>
+                  <>
+                    {loaded && profile && !isAdmin && (
+                      <EvidencePicker
+                        file={photos[m.id]||null}
+                        required={m.evidence_required}
+                        disabled={busy}
+                        onChange={file=>setPhotos(previous=>({
+                          ...previous,
+                          [m.id]:file
+                        }))}
+                      />
+                    )}
+
+                    <button
+                      className="primary wide"
+                      disabled={
+                        busy ||
+                        !loaded ||
+                        !profile ||
+                        isAdmin ||
+                        (m.evidence_required && !photos[m.id])
+                      }
+                      onClick={()=>submitMission(m)}
+                    >
+                      {isAdmin
+                        ? "PLAYER VIEW ONLY"
+                        : uploading===m.id
+                          ? "UPLOADING EVIDENCE..."
+                          : "SUBMIT MISSION COMPLETE"}
+                    </button>
+                  </>
                 )}
               </article>
             );
@@ -410,6 +508,7 @@ export default function App() {
 
           <form onSubmit={saveMission} className="mission-form">
             <h2>{editing?"EDIT MISSION":"CREATE NEW MISSION"}</h2>
+
             <label>Mission title</label>
             <input value={title} onChange={e=>setTitle(e.target.value)} required placeholder="OPERATION: DATE NIGHT"/>
 
@@ -424,6 +523,37 @@ export default function App() {
               <option>Daily mission</option>
               <option>Secret mission</option>
             </select>
+
+            <div style={{
+              border:"1px solid #ec4899",
+              borderRadius:"10px",
+              padding:"14px",
+              margin:"12px 0"
+            }}>
+              <label style={{
+                display:"flex",
+                alignItems:"center",
+                gap:"10px",
+                color:"#f472b6",
+                fontWeight:"bold"
+              }}>
+                <input
+                  type="checkbox"
+                  checked={evidenceRequired}
+                  onChange={e=>setEvidenceRequired(e.target.checked)}
+                  style={{
+                    width:"22px",
+                    height:"22px",
+                    accentColor:"#ec4899"
+                  }}
+                />
+                📸 REQUIRE PHOTO EVIDENCE
+              </label>
+
+              <p className="muted">
+                Kalok must upload photographic proof before submitting this mission.
+              </p>
+            </div>
 
             <label>Mission location (optional)</label>
             <input value={locationName} onChange={e=>setLocationName(e.target.value)} placeholder="Enter place name"/>
@@ -476,9 +606,16 @@ export default function App() {
                 <span>{m.active?"ACTIVE":"INACTIVE"}</span>
                 <b>{m.xp} XP</b>
               </div>
+
               <h3>{m.title}</h3>
               <p>{m.description}</p>
+
               {m.location_name && <p>📍 {m.location_name}</p>}
+
+              <p style={{color:"#f472b6"}}>
+                📸 Evidence: {m.evidence_required?"REQUIRED":"OPTIONAL"}
+              </p>
+
               <p>{(m.mission_submissions||[]).length} submissions</p>
 
               <button className="primary wide" disabled={busy} onClick={()=>editMission(m)}>
@@ -504,15 +641,72 @@ export default function App() {
             <Trophy/> COMPLETION REQUESTS ({pending.length})
           </h2>
 
+          {pending.length===0 && (
+            <p className="muted">No missions awaiting approval.</p>
+          )}
+
           {pending.map(s=>(
-            <div className="review" key={s.id}>
-              <div>
-                <b>{s.mission.title}</b>
-                <p className="muted small">Submitted by player</p>
+            <article className="mission" key={s.id}>
+              <div className="mission-meta">
+                <span>AWAITING APPROVAL</span>
+                <b>+{s.mission.xp} XP</b>
               </div>
-              <button disabled={busy} onClick={()=>reviewSubmission(s.id,"approved")}>Approve</button>
-              <button disabled={busy} className="reject" onClick={()=>reviewSubmission(s.id,"rejected")}>Reject</button>
-            </div>
+
+              <h3>{s.mission.title}</h3>
+              <p className="muted">Submitted by player</p>
+
+              <EvidenceViewer
+                supabase={supabase}
+                path={s.evidence_path}
+              />
+
+              <div className="review">
+                <button
+                  disabled={busy}
+                  onClick={()=>reviewSubmission(s.id,"approved")}
+                >
+                  Approve
+                </button>
+
+                <button
+                  disabled={busy}
+                  className="reject"
+                  onClick={()=>reviewSubmission(s.id,"rejected")}
+                >
+                  Reject
+                </button>
+              </div>
+            </article>
+          ))}
+
+          <h2>📁 CLASSIFIED EVIDENCE ARCHIVE</h2>
+
+          <p className="muted">
+            Previously reviewed photographic evidence.
+          </p>
+
+          {reviewedEvidence.length===0 && (
+            <p className="muted">No archived evidence yet.</p>
+          )}
+
+          {reviewedEvidence.map(s=>(
+            <article className="mission" key={s.id}>
+              <div className="mission-meta">
+                <span>{s.status.toUpperCase()}</span>
+                <b>{s.mission.xp} XP</b>
+              </div>
+
+              <h3>{s.mission.title}</h3>
+
+              <p className="muted">
+                {new Date(s.submitted_at).toLocaleDateString("en-GB")}
+              </p>
+
+              <EvidenceViewer
+                supabase={supabase}
+                path={s.evidence_path}
+              />
+            </article>
           ))}
         </section>
       )}
@@ -520,4 +714,4 @@ export default function App() {
       <footer>PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY</footer>
     </div>
   );
-        }
+          }
