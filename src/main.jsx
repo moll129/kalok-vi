@@ -4,3 +4,12 @@ import App from "./App.jsx";
 import "./style.css";
 import "leaflet/dist/leaflet.css";
 createRoot(document.getElementById("root")).render(<App />);
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .catch(error => {
+        console.error("Service worker error:", error);
+      });
+  });
+}
