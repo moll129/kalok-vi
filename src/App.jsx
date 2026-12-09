@@ -12,6 +12,7 @@ import Kiki from "./Kiki";
 import GirlfriendStatus from "./GirlfriendStatus";
 import CountdownCentre from "./CountdownCentre";
 import HomeScreen from "./HomeScreen";
+import LoadingScreen from "./LoadingScreen";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -92,6 +93,7 @@ export default function App() {
   const [complaints,setComplaints] = useState([]);
   const [kikiHistory,setKikiHistory] = useState([]);
   const [tab,setTab] = useState("home");
+  const [showIntro,setShowIntro] = useState(true);
   const [title,setTitle] = useState("");
   const [description,setDescription] = useState("");
   const [xp,setXp] = useState(250);
@@ -532,7 +534,7 @@ const earned = Math.max(
 
   return (
     <div className="app">
-
+{showIntro && <LoadingScreen onFinish={() => setShowIntro(false)} />}
       <header className="top">
         <div>
           <p className="eyebrow">ROCHDALE × ATHERTON</p>
