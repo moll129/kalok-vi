@@ -71,7 +71,13 @@ export default function GameIcon({
         <path d="M15 8H19M15 12H19M15 16H19"/>
       </>
     ),
-
+contract: (
+  <>
+    <rect x="4" y="2" width="16" height="20" rx="2"/>
+    <path d="M8 6H16M8 10H16M8 14H13"/>
+    <path d="M8 18L10 16L12 19L16 16"/>
+  </>
+),
     status: (
       <>
         <path d="M12 21L4 13C-3 5 7-1 12 7C17-1 27 5 20 13Z"/>
