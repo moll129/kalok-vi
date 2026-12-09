@@ -9,6 +9,7 @@ import BoyfriendLicence from "./BoyfriendLicence";
 import LuckyWheel from "./LuckyWheel";
 import GirlfriendComplaints from "./GirlfriendComplaints";
 import Kiki from "./Kiki";
+import GirlfriendStatus from "./GirlfriendStatus";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -591,7 +592,12 @@ const earned = Math.max(
 >
   🐾 Kiki's Hideout
 </button>
-
+<button
+  className={tab==="status"?"active":""}
+  onClick={()=>setTab("status")}
+>
+  💗 Girlfriend Status
+</button>
         <button className={tab==="complaints"?"active":""} onClick={()=>setTab("complaints")}>
           🚨 Report Your Girlfriend
           {isAdmin && pendingComplaints>0 && <i>{pendingComplaints}</i>}
@@ -640,6 +646,12 @@ const earned = Math.max(
     playerId={session.user.id}
     isAdmin={isAdmin}
     onChange={load}
+  />
+)}
+      {tab==="status" && profile && (
+  <GirlfriendStatus
+    supabase={supabase}
+    isAdmin={isAdmin}
   />
 )}
       {tab==="casino" && loaded && profile &&
