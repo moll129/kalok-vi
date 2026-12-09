@@ -17,6 +17,7 @@ import BottomNav from "./BottomNav";
 import RankPromotion from "./RankPromotion";
 import BoyfriendContract from "./BoyfriendContract";
 import MollokMessages from "./MollokMessages";
+import PushNotifications from "./PushNotifications";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -689,12 +690,19 @@ const earned = Math.max(
   </>
 )}
       {tab === "chat" && profile && (
-  <MollokMessages
-    supabase={supabase}
-    playerId={session.user.id}
-    isAdmin={isAdmin}
-    channel="chat"
-  />
+  <>
+    <MollokMessages
+      supabase={supabase}
+      playerId={session.user.id}
+      isAdmin={isAdmin}
+      channel="chat"
+    />
+
+    <PushNotifications
+      supabase={supabase}
+      playerId={session.user.id}
+    />
+  </>
 )}
       {tab === "contract" && profile && (
   <BoyfriendContract
