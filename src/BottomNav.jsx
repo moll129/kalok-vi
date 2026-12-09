@@ -3,7 +3,13 @@ import React, { useState, useEffect } from "react";
 import GameIcon from "./GameIcons";
 import { playSound, soundEnabled, setSoundEnabled } from "./GameSounds";
 
-export default function BottomNav({ tab, setTab, isAdmin }) {
+export default function BottomNav({
+  tab,
+  setTab,
+  isAdmin,
+  unreadChat = 0,
+  unreadStatus = 0
+}) {
   const [more, setMore] = useState(false);
   const [soundOn, setSoundOn] = useState(soundEnabled());
 
@@ -163,12 +169,34 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
   />
 </div>
 
-                <div style={{
-                  fontSize: 12,
-                  fontWeight: 700
-                }}>
-                  {label}
-                </div>
+      <div style={{
+  fontSize: 12,
+  fontWeight: 700
+}}>
+  {label}
+
+  {((page === "chat" && unreadChat > 0) ||
+    (page === "status" && unreadStatus > 0)) && (
+    <span style={{
+      display: "inline-block",
+      background: "#ef4444",
+      color: "#fff",
+      borderRadius: 20,
+      minWidth: 20,
+      padding: "3px 6px",
+      marginLeft: 6,
+      fontSize: 11,
+      fontWeight: 900
+    }}>
+      {Math.min(
+        page === "chat" ? unreadChat : unreadStatus,
+        99
+      )}
+      {(page === "chat" ? unreadChat : unreadStatus) > 99
+        ? "+" : ""}
+    </span>
+  )}
+</div>
               </button>
             ))}
 
@@ -247,11 +275,27 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
 />
 
                 <span style={{
-                  fontSize: 10,
-                  fontWeight: active ? 800 : 500
-                }}>
-                  {label}
-                </span>
+  fontSize: 10,
+  fontWeight: active ? 800 : 500
+}}>
+  {label}
+
+  {page === "more" &&
+    unreadChat + unreadStatus > 0 && (
+      <span style={{
+        background: "#ef4444",
+        color: "#fff",
+        borderRadius: 20,
+        padding: "2px 5px",
+        marginLeft: 4,
+        fontSize: 10,
+        fontWeight: 900
+      }}>
+        {Math.min(unreadChat + unreadStatus, 99)}
+        {unreadChat + unreadStatus > 99 ? "+" : ""}
+      </span>
+  )}
+</span>
 
               </button>
             );
