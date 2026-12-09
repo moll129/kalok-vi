@@ -601,7 +601,34 @@ const earned = Math.max(
         <button
           className="icon-btn"
           disabled={busy}
-          onClick={()=>supabase.auth.signOut()}
+          onClick={async () => {
+  try {
+    if ("serviceWorker" in navigator) {
+      const registration =
+        await navigator.serviceWorker.getRegistration();
+
+      const subscription =
+        await registration?.pushManager.getSubscription();
+
+      if (subscription) {
+        const endpoint = subscription.endpoint;
+
+        await subscription.unsubscribe();
+
+        await supabase
+          .from("push_subscriptions")
+          .delete()
+          .eq("user_id", session.user.id)
+          .eq("endpoint", endpoint);
+      }
+    }
+
+    await supabase.auth.signOut();
+
+  } catch (err) {
+    alert("Could not safely log out: " + err.message);
+  }
+}}
           title="Sign out"
         >
           <LogOut/>
