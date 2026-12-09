@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-
+import { playSound } from "./GameSounds";
 const messages = [
   "Connecting to Moll Mafia HQ...",
   "Checking boyfriend criminal record...",
@@ -15,6 +15,7 @@ export default function LoadingScreen({ onFinish }) {
   const [fading, setFading] = useState(false);
 
   useEffect(() => {
+    playSound("startup");
     const start = Date.now();
 
     const timer = setInterval(() => {
