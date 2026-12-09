@@ -1,9 +1,11 @@
 
 import React, { useState, useEffect } from "react";
 import GameIcon from "./GameIcons";
+import { playSound, soundEnabled, setSoundEnabled } from "./GameSounds";
 
 export default function BottomNav({ tab, setTab, isAdmin }) {
   const [more, setMore] = useState(false);
+  const [soundOn, setSoundOn] = useState(soundEnabled());
 
   const mainItems = [
     ["⌂", "Home", "home"],
@@ -31,6 +33,7 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
   }, [tab]);
 
   function navigate(page) {
+    playSound("click");
     setMore(false);
     setTab(page);
     window.scrollTo(0, 0);
@@ -89,6 +92,25 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
             }}>
               GAME MENU
             </strong>
+            <button
+  type="button"
+  onClick={() => {
+    const next = !soundOn;
+    setSoundEnabled(next);
+    setSoundOn(next);
+    if (next) playSound("click");
+  }}
+  style={{
+    background: "#38213f",
+    color: "#ff49b6",
+    border: "1px solid #ff49b6",
+    borderRadius: 10,
+    padding: "8px 12px",
+    fontSize: 12
+  }}
+>
+  {soundOn ? "🔊 ON" : "🔇 OFF"}
+</button>
 
             <button
               type="button"
@@ -187,7 +209,7 @@ export default function BottomNav({ tab, setTab, isAdmin }) {
                 aria-current={tab === page ? "page" : undefined}
                 aria-expanded={page === "more" ? more : undefined}
                 onClick={() => page === "more"
-                  ? setMore(!more)
+                  ? (playSound(more ? "close" : "open"), setMore(!more))
                   : navigate(page)
                 }
                 style={{
