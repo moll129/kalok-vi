@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-const PUBLIC_KEY = "BKiKPBiimJSJr4o4eiL99swM_mcXx9kGzpkkf6U4YRwYYX95CKNSikJovFvU4CXZ6OQKY3Vj3NN8KOWq02GeFTQ";
+const PUBLIC_KEY = "BHKF5w_HpTzdvWp92flToNtgWWv8ekKnSjzJop5nOpWDr-KBB87tG8YcOysbTslNznMbtFz6jRwwhPUglrzZ07s";
 
 function decodeKey(key) {
   const padding = "=".repeat((4 - key.length % 4) % 4);
