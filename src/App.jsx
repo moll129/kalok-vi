@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
 import L from "leaflet";
+import BlackMarket from "./BlackMarket";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -283,7 +284,7 @@ export default function App() {
           <b>{isAdmin?"MISSION CONTROL":"PLAYER"}</b>
         </div>
         <div>
-          <span>XP BANK</span>
+          <span>LIFETIME XP</span>
           <b className="pink">{earned}</b>
         </div>
       </section>
@@ -295,6 +296,9 @@ export default function App() {
         <button className={tab==="map"?"active":""} onClick={()=>setTab("map")}>
           <MapIcon/> Map
         </button>
+        <button className={tab==="shop"?"active":""} onClick={()=>setTab("shop")}>
+          🛍️ Black Market
+        </button>
         {isAdmin && (
           <button className={tab==="admin"?"active":""} onClick={()=>setTab("admin")}>
             <Crown/> Moll HQ
@@ -304,6 +308,15 @@ export default function App() {
       </nav>
 
       {error && <p className="notice">{error}</p>}
+
+      {tab==="shop" && profile && (
+        <BlackMarket
+          supabase={supabase}
+          isAdmin={isAdmin}
+          earned={earned}
+          onChange={load}
+        />
+      )}
 
       {tab==="map" && (
         <section className="panel">
@@ -377,6 +390,10 @@ export default function App() {
       {tab==="admin" && isAdmin && (
         <section className="panel">
           <h2><Crown/> MOLL'S MISSION CONTROL</h2>
+
+          <button className="primary wide" onClick={()=>setTab("shop")}>
+            🛍️ MANAGE BLACK MARKET
+          </button>
 
           <form onSubmit={saveMission} className="mission-form">
             <h2>{editing?"EDIT MISSION":"CREATE NEW MISSION"}</h2>
@@ -490,4 +507,4 @@ export default function App() {
       <footer>PROPERTY OF MOLL · KALOK HAS PLAYER ACCESS ONLY</footer>
     </div>
   );
-                                  }
+              }
