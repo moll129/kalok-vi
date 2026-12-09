@@ -78,6 +78,14 @@ contract: (
     <path d="M8 18L10 16L12 19L16 16"/>
   </>
 ),
+    chat: (
+  <>
+    <rect x="6" y="2" width="12" height="20" rx="3"/>
+    <path d="M10 5H14"/>
+    <path d="M10 19H14"/>
+    <path d="M8 8H16V13H12L9 16V13H8Z"/>
+  </>
+),
     status: (
       <>
         <path d="M12 21L4 13C-3 5 7-1 12 7C17-1 27 5 20 13Z"/>
