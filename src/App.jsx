@@ -15,6 +15,7 @@ import HomeScreen from "./HomeScreen";
 import LoadingScreen from "./LoadingScreen";
 import BottomNav from "./BottomNav";
 import RankPromotion from "./RankPromotion";
+import BoyfriendContract from "./BoyfriendContract";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -624,6 +625,13 @@ const earned = Math.max(
   <GirlfriendStatus
     supabase={supabase}
     isAdmin={isAdmin}
+  />
+)}
+      {tab === "contract" && profile && (
+  <BoyfriendContract
+    supabase={supabase}
+    isAdmin={isAdmin}
+    playerId={session.user.id}
   />
 )}
       {tab==="countdown" && profile && (
