@@ -1,0 +1,20 @@
+
+{
+  "id": "/",
+  "name": "Grand Theft Mollok VI",
+  "short_name": "Mollok VI",
+  "description": "The Girlfriend Chronicles",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#100918",
+  "theme_color": "#170e20",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
