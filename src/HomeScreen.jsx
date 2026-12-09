@@ -250,15 +250,19 @@ export default function HomeScreen({
           gap: 14
         }}>
 
-          <div style={{
-            fontSize: 42,
-            background: "#38213f",
-            border: "1px solid #ff49b6",
-            borderRadius: 14,
-            padding: 12
-          }}>
-            {isAdmin ? "👑" : rank[2]}
-          </div>
+          <img
+  src={isAdmin ? "/moll.png" : "/kalok.png"}
+  alt={isAdmin ? "Moll" : "Kalok"}
+  style={{
+    width: 110,
+    height: 110,
+    objectFit: "cover",
+    borderRadius: 14,
+    border: "2px solid #ff49b6",
+    boxShadow: "0 0 18px #ff49b655",
+    flexShrink: 0
+  }}
+/>
 
           <div>
             <div style={small}>
