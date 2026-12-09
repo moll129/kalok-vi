@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
@@ -6,6 +7,7 @@ import BlackMarket from "./BlackMarket";
 import PlayerRank from "./PlayerRank";
 import BoyfriendLicence from "./BoyfriendLicence";
 import LuckyWheel from "./LuckyWheel";
+import GirlfriendComplaints from "./GirlfriendComplaints";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -83,6 +85,7 @@ export default function App() {
   const [profile,setProfile] = useState(null);
   const [missions,setMissions] = useState([]);
   const [casinoSpins,setCasinoSpins] = useState([]);
+  const [complaints,setComplaints] = useState([]);
   const [tab,setTab] = useState("missions");
   const [title,setTitle] = useState("");
   const [description,setDescription] = useState("");
@@ -120,6 +123,7 @@ export default function App() {
       setProfile(null);
       setMissions([]);
       setCasinoSpins([]);
+      setComplaints([]);
       setLoaded(false);
       setPhotos({});
       setUploading(null);
@@ -169,6 +173,22 @@ export default function App() {
     return ()=>{ active = false; };
   },[profile?.id,profile?.role,session?.user?.id]);
 
+  useEffect(()=>{
+    if(!session?.user) return;
+
+    const refresh=()=>{
+      if(document.visibilityState==="visible") load();
+    };
+
+    const timer=setInterval(refresh,15000);
+    window.addEventListener("focus",refresh);
+
+    return ()=>{
+      clearInterval(timer);
+      window.removeEventListener("focus",refresh);
+    };
+  },[session]);
+
   async function load() {
     if(!session?.user) return;
 
@@ -177,7 +197,8 @@ export default function App() {
     const [
       {data:p,error:pe},
       {data:m,error:me},
-      {data:c,error:ce}
+      {data:c,error:ce},
+      {data:g,error:ge}
     ] = await Promise.all([
       supabase.from("profiles")
         .select("*")
@@ -189,7 +210,10 @@ export default function App() {
         .order("created_at",{ascending:false}),
 
       supabase.from("casino_spins")
-        .select("id,player_id,xp")
+        .select("id,player_id,xp"),
+
+      supabase.from("girlfriend_complaints")
+        .select("id,player_id,status,awarded_xp")
     ]);
 
     if(pe) setError("Profile error: "+pe.message);
@@ -201,7 +225,10 @@ export default function App() {
     if(ce) setError("Casino XP error: "+ce.message);
     else setCasinoSpins(c||[]);
 
-    setLoaded(!pe && !me && !ce);
+    if(ge) setError("Complaint XP error: "+ge.message);
+    else setComplaints(g||[]);
+
+    setLoaded(!pe && !me && !ce && !ge);
   }
 
   function resetForm() {
@@ -415,7 +442,18 @@ export default function App() {
     .filter(s=>isAdmin || s.player_id===session.user.id)
     .reduce((total,s)=>total+Number(s.xp||0),0);
 
-  const earned = missionXP + casinoXP;
+  const complaintXP = complaints
+    .filter(c=>
+      c.status==="approved" &&
+      (isAdmin || c.player_id===session.user.id)
+    )
+    .reduce((total,c)=>total+Number(c.awarded_xp||0),0);
+
+  const pendingComplaints = complaints.filter(
+    c=>c.status==="pending"
+  ).length;
+
+  const earned = missionXP + casinoXP + complaintXP;
 
   const licenceCompleted = allSubmissions.filter(s=>
     s.player_id===licencePlayerId &&
@@ -430,7 +468,15 @@ export default function App() {
     .filter(s=>s.player_id===licencePlayerId)
     .reduce((total,s)=>total+Number(s.xp||0),0);
 
-  const licenceXP = licenceMissionXP + licenceCasinoXP;
+  const licenceComplaintXP = complaints
+    .filter(c=>
+      c.status==="approved" &&
+      c.player_id===licencePlayerId
+    )
+    .reduce((total,c)=>total+Number(c.awarded_xp||0),0);
+
+  const licenceXP =
+    licenceMissionXP + licenceCasinoXP + licenceComplaintXP;
 
   return (
     <div className="app">
@@ -491,6 +537,11 @@ export default function App() {
           🎰 Casino
         </button>
 
+        <button className={tab==="complaints"?"active":""} onClick={()=>setTab("complaints")}>
+          🚨 Report Your Girlfriend
+          {isAdmin && pendingComplaints>0 && <i>{pendingComplaints}</i>}
+        </button>
+
         {isAdmin && (
           <button className={tab==="admin"?"active":""} onClick={()=>setTab("admin")}>
             <Crown/> Moll HQ
@@ -506,6 +557,16 @@ export default function App() {
           key={session.user.id}
           earned={earned}
           playerId={isAdmin ? undefined : session.user.id}
+        />
+      )}
+
+      {tab==="complaints" && profile?.id===session.user.id && (
+        <GirlfriendComplaints
+          key={session.user.id}
+          supabase={supabase}
+          playerId={session.user.id}
+          isAdmin={isAdmin}
+          onChange={load}
         />
       )}
 
@@ -778,6 +839,15 @@ export default function App() {
             onClick={()=>setTab("casino")}
           >
             🎰 MANAGE CASINO
+          </button>
+
+          <p/>
+
+          <button
+            className="primary wide"
+            onClick={()=>setTab("complaints")}
+          >
+            🚨 REVIEW COMPLAINTS ({pendingComplaints})
           </button>
 
           <form onSubmit={saveMission} className="mission-form">
@@ -1055,7 +1125,7 @@ export default function App() {
 
               <div className="mission-meta">
                 <span>{s.status.toUpperCase()}</span>
-                <b>{s.mission.xp} XP</b>
+                <b>+{s.mission.xp} XP</b>
               </div>
 
               <h3>{s.mission.title}</h3>
