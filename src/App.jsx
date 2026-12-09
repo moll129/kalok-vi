@@ -11,6 +11,7 @@ import GirlfriendComplaints from "./GirlfriendComplaints";
 import Kiki from "./Kiki";
 import GirlfriendStatus from "./GirlfriendStatus";
 import CountdownCentre from "./CountdownCentre";
+import HomeScreen from "./HomeScreen";
 import { EvidencePicker, EvidenceViewer, uploadEvidence } from "./MissionEvidence";
 import { Crown, Map as MapIcon, Target, LogOut, Plus, CheckCircle2, Trophy } from "lucide-react";
 
@@ -90,7 +91,7 @@ export default function App() {
   const [casinoSpins,setCasinoSpins] = useState([]);
   const [complaints,setComplaints] = useState([]);
   const [kikiHistory,setKikiHistory] = useState([]);
-  const [tab,setTab] = useState("missions");
+  const [tab,setTab] = useState("home");
   const [title,setTitle] = useState("");
   const [description,setDescription] = useState("");
   const [xp,setXp] = useState(250);
@@ -132,7 +133,7 @@ export default function App() {
       setLoaded(false);
       setPhotos({});
       setUploading(null);
-      setTab("missions");
+      setTab("home");
       resetForm();
     }
   },[session]);
@@ -567,7 +568,12 @@ const earned = Math.max(
       </section>
 
       <nav className="tabs" style={{flexWrap:"wrap"}}>
-
+<button
+  className={tab==="home"?"active":""}
+  onClick={()=>setTab("home")}
+>
+  🏠 Home
+</button>
         <button className={tab==="missions"?"active":""} onClick={()=>setTab("missions")}>
           <Target/> Missions
         </button>
@@ -619,7 +625,17 @@ const earned = Math.max(
       </nav>
 
       {error && <p className="notice">{error}</p>}
-
+{tab==="home" && loaded && profile && (
+  <HomeScreen
+    supabase={supabase}
+    isAdmin={isAdmin}
+    playerId={isAdmin ? licencePlayerId : session.user.id}
+    earned={isAdmin ? licenceXP : earned}
+    setTab={setTab}
+    pendingMissions={pending.length}
+    pendingComplaints={pendingComplaints}
+  />
+)}
       {tab==="missions" && loaded && profile && (
         <PlayerRank
           key={session.user.id}
